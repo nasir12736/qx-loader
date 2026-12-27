@@ -1,3 +1,68 @@
+// ==UserScript==
+// @name         Quotex All-In-One (iOS ShadowRef + Coder1 + Demo Watermark Remover)
+// @namespace    quotexcoder.combined
+// @version      35.2.0
+// @description  iOS ShadowRef early hook followed by Quotex Multi-Tool with Demo Watermark Remover (SPA Safe)
+// @match        *://*.quotex.io/*
+// @match        *://quotex.io/*
+// @match        *://*.quotex.com/*
+// @match        *://*.qxbroker.com/*
+// @match        *://*.market-qx.info/*
+// @match        *://*.market-qx.pro/*
+// @match        *://*.market-qtx.trade/*
+// @match        *://*.market-qx.trade/*
+// @run-at       document-start
+// @grant        none
+// ==/UserScript==
+
+// ============================================================
+// PART 1 (START): iOS SHADOW REF HOOK (document-start)
+// ============================================================
+(function () {
+  try {
+    if (window.__qxShadowRef) return;
+    var proto = Element.prototype;
+    var desc = Object.getOwnPropertyDescriptor(proto, 'attachShadow');
+    var native = desc && desc.value;
+    if (typeof native !== 'function') return;
+    var roots = new WeakMap();
+    var hosts = [];
+    var canRef = typeof WeakRef === 'function';
+    function prune() {
+      hosts = hosts.filter(function (ref) { var h = canRef ? ref.deref() : ref; return !!h && roots.has(h); });
+    }
+    var wrapped = {
+      attachShadow: function (init) {
+        var root = native.apply(this, arguments);
+        try {
+          if ((this.localName || '').indexOf('qx-') === 0) {
+            roots.set(this, root);
+            if (hosts.length >= 300) prune();
+            if (hosts.length < 300) hosts.push(canRef ? new WeakRef(this) : this);
+          }
+        } catch (e) {}
+        return root;
+      }
+    }.attachShadow;
+    try {
+      var text = Function.prototype.toString.call(native);
+      Object.defineProperty(wrapped, 'toString', { value: function () { return text; }, configurable: true });
+    } catch (e) {}
+    Object.defineProperty(proto, 'attachShadow', { value: wrapped, writable: desc.writable, enumerable: desc.enumerable, configurable: desc.configurable });
+    Object.defineProperty(window, '__qxShadowRef', {
+      configurable: false, enumerable: false, writable: false,
+      value: function (host) {
+        if (host) return roots.get(host) || null;
+        prune();
+        return hosts.map(function (ref) { var h = canRef ? ref.deref() : ref; return h && h.isConnected ? { host: h, root: roots.get(h) } : null; }).filter(Boolean);
+      }
+    });
+  } catch (e) {}
+})();
+
+// ============================================================
+// PART 2 (END): 4-DECODE-UPDATED IOS D2L
+// ============================================================
 /* QuotexCoder Premium V13.3 — Demo Balance Currency Display Fixed + Deposit Trigger + Full Backend */
 (function () {
   "use strict";
@@ -471,8 +536,6 @@
       try { rootText = (entry.root.textContent || ""); } catch (_) {}
       var isDemoOption = false;
       if (hostTag === "qx-usermenu-account-option" && /demo/i.test(rootText)) isDemoOption = true;
-      if (hostTag === "qx-usermenu-trigger" && entry.root.querySelector(".name.demo")) {
-      }
       if (!isDemoOption) return;
       var target = savedDemoText();
       try {
@@ -953,68 +1016,66 @@
   (document.head || document.documentElement).appendChild(avatarStyle);
 
   function ownAvatar(row) {
-  if (!row) return;
-  var photo = CONFIG.leaderboardAvatar || "";
-  if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(photo) && !/^https?:\/\//i.test(photo)) {
-    photo = "";
-  }
-
-  row.querySelectorAll('.o4tys, [class*="avatar" i], picture, img').forEach(function (el) {
-    if (el.querySelector('use[href*="#flag-"],use[xlink\\:href*="#flag-"]')) return;
-    var flagEl = row.querySelector('use[href*="#flag-"],use[xlink\\:href*="#flag-"]');
-    if (flagEl && (el.compareDocumentPosition(flagEl) & 4)) return;
-    if (/medal|podium|rank|rating|place|position|bronze|silver|gold/i.test(
-      (el.getAttribute("src") || "") + " " + (el.getAttribute("alt") || "") + " " + el.className
-    )) return;
-
-    var img = el.tagName === "IMG" ? el : el.querySelector("img");
-    if (img) {
-      if (img.dataset.qxAvatarStyle === undefined) {
-        img.dataset.qxAvatarStyle = img.getAttribute("style") || "";
-      }
-
-      if (photo) {
-        // Custom avatar lagao
-        if (img.dataset.qxOrigSrc === undefined) {
-          img.dataset.qxOrigSrc = img.getAttribute("src") || "";
-        }
-        img.dataset.qxOwnAvatar = "1";
-        if (img.src !== photo) {
-          img.removeAttribute("srcset");
-          img.src = photo;
-          img.style.setProperty("object-fit", "cover", "important");
-          img.style.setProperty("width", "100%", "important");
-          img.style.setProperty("height", "100%", "important");
-          img.style.setProperty("display", "block", "important");
-        }
-        var box = el.tagName === "IMG" ? el.parentElement : el;
-        if (box) {
-          box.style.setProperty("background-image", 'url("' + photo + '")', "important");
-          box.style.setProperty("background-size", "cover", "important");
-          box.style.setProperty("background-position", "center", "important");
-        }
-      } else {
-        // Custom avatar NAHI hai -> Quotex ka original avatar wapas lao
-        if (img.dataset.qxOrigSrc !== undefined) {
-          img.removeAttribute("srcset");
-          img.src = img.dataset.qxOrigSrc;
-          delete img.dataset.qxOrigSrc;
-        }
-        delete img.dataset.qxOwnAvatar;
-        img.style.removeProperty("object-fit");
-        img.style.removeProperty("width");
-        img.style.removeProperty("height");
-        img.style.removeProperty("display");
-        var box2 = el.tagName === "IMG" ? el.parentElement : el;
-        if (box2) {
-          box2.style.removeProperty("background-image");
-          box2.style.removeProperty("background-size");
-          box2.style.removeProperty("background-position");
-        }
-      }
+    if (!row) return;
+    var photo = CONFIG.leaderboardAvatar || "";
+    if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(photo) && !/^https?:\/\//i.test(photo)) {
+      photo = "";
     }
-  });
-}
+
+    row.querySelectorAll('.o4tys, [class*="avatar" i], picture, img').forEach(function (el) {
+      if (el.querySelector('use[href*="#flag-"],use[xlink\\:href*="#flag-"]')) return;
+      var flagEl = row.querySelector('use[href*="#flag-"],use[xlink\\:href*="#flag-"]');
+      if (flagEl && (el.compareDocumentPosition(flagEl) & 4)) return;
+      if (/medal|podium|rank|rating|place|position|bronze|silver|gold/i.test(
+        (el.getAttribute("src") || "") + " " + (el.getAttribute("alt") || "") + " " + el.className
+      )) return;
+
+      var img = el.tagName === "IMG" ? el : el.querySelector("img");
+      if (img) {
+        if (img.dataset.qxAvatarStyle === undefined) {
+          img.dataset.qxAvatarStyle = img.getAttribute("style") || "";
+        }
+
+        if (photo) {
+          if (img.dataset.qxOrigSrc === undefined) {
+            img.dataset.qxOrigSrc = img.getAttribute("src") || "";
+          }
+          img.dataset.qxOwnAvatar = "1";
+          if (img.src !== photo) {
+            img.removeAttribute("srcset");
+            img.src = photo;
+            img.style.setProperty("object-fit", "cover", "important");
+            img.style.setProperty("width", "100%", "important");
+            img.style.setProperty("height", "100%", "important");
+            img.style.setProperty("display", "block", "important");
+          }
+          var box = el.tagName === "IMG" ? el.parentElement : el;
+          if (box) {
+            box.style.setProperty("background-image", 'url("' + photo + '")', "important");
+            box.style.setProperty("background-size", "cover", "important");
+            box.style.setProperty("background-position", "center", "important");
+          }
+        } else {
+          if (img.dataset.qxOrigSrc !== undefined) {
+            img.removeAttribute("srcset");
+            img.src = img.dataset.qxOrigSrc;
+            delete img.dataset.qxOrigSrc;
+          }
+          delete img.dataset.qxOwnAvatar;
+          img.style.removeProperty("object-fit");
+          img.style.removeProperty("width");
+          img.style.removeProperty("height");
+          img.style.removeProperty("display");
+          var box2 = el.tagName === "IMG" ? el.parentElement : el;
+          if (box2) {
+            box2.style.removeProperty("background-image");
+            box2.style.removeProperty("background-size");
+            box2.style.removeProperty("background-position");
+          }
+        }
+      }
+    });
+  }
   function rowAmount(row) { var value = row.querySelector(".aAQtE") || moneyLeaf(row); return value ? num(value.dataset.qxLbOriginalProfit || shownOrOriginal(value)) : null; }
   function rowName(row) {
     return leaves(row).filter(function (el) {
@@ -1023,54 +1084,50 @@
     })[0] || null;
   }
   function claimRow(row, ownName, profit) {
-  row.dataset.qxMine = "1";
-  ownAvatar(row);
-  if (ownName) putText(rowName(row), ownName);
+    row.dataset.qxMine = "1";
+    ownAvatar(row);
+    if (ownName) putText(rowName(row), ownName);
 
-  var value = row.querySelector(".aAQtE") || moneyLeaf(row);
-  if (value) {
-    // Quotex rule: agar profit >= 30,000 ho aur top 3 mein ho to + lage
-    var isTop3 = true;
-    try {
-      // Row ka position check karo
-      var posText = row.querySelector(".c_7BP, .cyopB, .QQBcT")?.textContent?.trim() || "";
-      var posNum = parseInt(posText, 10);
-      if (isFinite(posNum)) isTop3 = posNum <= 3;
-    } catch (_) {}
+    var value = row.querySelector(".aAQtE") || moneyLeaf(row);
+    if (value) {
+      var isTop3 = true;
+      try {
+        var posText = row.querySelector(".c_7BP, .cyopB, .QQBcT")?.textContent?.trim() || "";
+        var posNum = parseInt(posText, 10);
+        if (isFinite(posNum)) isTop3 = posNum <= 3;
+      } catch (_) {}
 
-    var absProfit = Math.abs(profit);
-    var amtText;
-    if (isTop3 && absProfit >= 30000) {
-      // 30,000+ cap ke sath
-      amtText = "$" + (30000).toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      }) + "+";
-    } else {
-      // Normal amount bina +
-      amtText = "$" + absProfit.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
+      var absProfit = Math.abs(profit);
+      var amtText;
+      if (isTop3 && absProfit >= 30000) {
+        amtText = "$" + (30000).toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }) + "+";
+      } else {
+        amtText = "$" + absProfit.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+      putText(value, amtText);
     }
-    putText(value, amtText);
+
+    if (selectedFlag()) countryFlag(row);
   }
-
-  if (selectedFlag()) countryFlag(row);
-}
   function releaseRow(row) {
-  delete row.dataset.qxMine;
-  row.querySelectorAll("[data-qx-own-avatar]").forEach(function (el) {
-    if (el.dataset.qxOrigSrc !== undefined) {
-      el.src = el.dataset.qxOrigSrc;
-      delete el.dataset.qxOrigSrc;
-    }
-    el.setAttribute("style", el.dataset.qxAvatarStyle || "");
-    delete el.dataset.qxAvatarStyle;
-    delete el.dataset.qxOwnAvatar;
-  });
-  row.querySelectorAll("[data-qx-orig]").forEach(takeBack);
-}
+    delete row.dataset.qxMine;
+    row.querySelectorAll("[data-qx-own-avatar]").forEach(function (el) {
+      if (el.dataset.qxOrigSrc !== undefined) {
+        el.src = el.dataset.qxOrigSrc;
+        delete el.dataset.qxOrigSrc;
+      }
+      el.setAttribute("style", el.dataset.qxAvatarStyle || "");
+      delete el.dataset.qxAvatarStyle;
+      delete el.dataset.qxOwnAvatar;
+    });
+    row.querySelectorAll("[data-qx-orig]").forEach(takeBack);
+  }
   function lineOf(card, profitEl) {
     var nativeLine = card.querySelector(".BgUOu,.TWLzR");
     if (nativeLine) return { el: nativeLine, fill: nativeLine.firstElementChild };
@@ -1091,98 +1148,92 @@
     return null;
   }
   function getGreenLineWidth() {
-  if (CONFIG.greenMode === "manual") {
-    var w = parseFloat(CONFIG.greenWidth);
-    if (isFinite(w)) return Math.max(0, Math.min(100, w));
-    return 0;
+    if (CONFIG.greenMode === "manual") {
+      var w = parseFloat(CONFIG.greenWidth);
+      if (isFinite(w)) return Math.max(0, Math.min(100, w));
+      return 0;
+    }
+
+    var myBalRaw = getMyCardBalance();
+    var myBal = Math.abs(myBalRaw);
+    var isLoss = myBalRaw < 0;
+    if (myBal <= 0) return 0;
+
+    if (isLoss) {
+      if (myBal <= 100) return Math.round((10 - (myBal / 100) * 2) * 10) / 10;
+      if (myBal <= 1000) return Math.round((8 - ((myBal - 100) / 900) * 1.5) * 10) / 10;
+      if (myBal <= 5000) return Math.round((6.5 - ((myBal - 1000) / 4000) * 1) * 10) / 10;
+      if (myBal <= 10000) return Math.round((5.5 - ((myBal - 5000) / 5000) * 0.5) * 10) / 10;
+      return 5;
+    }
+
+    var safeBase = (baseAmount && baseAmount() > 0) ? baseAmount() : 10000;
+    var pct = (myBal / safeBase) * 100;
+    return Math.min(100, Math.max(2, Math.round(pct * 10) / 10));
   }
 
-  var myBalRaw = getMyCardBalance();
-  var myBal = Math.abs(myBalRaw);
-  var isLoss = myBalRaw < 0;
-  if (myBal <= 0) return 0;
+  function profitLine(card, profitEl, profit, base) {
+    var line = lineOf(card, profitEl);
+    if (!line) return;
 
-  // LOSS: 5% se 10% ke darmiyan (zyada nahi)
-  if (isLoss) {
-    if (myBal <= 100) return Math.round((10 - (myBal / 100) * 2) * 10) / 10;       // 10% -> 8%
-    if (myBal <= 1000) return Math.round((8 - ((myBal - 100) / 900) * 1.5) * 10) / 10; // 8% -> 6.5%
-    if (myBal <= 5000) return Math.round((6.5 - ((myBal - 1000) / 4000) * 1) * 10) / 10; // 6.5% -> 5.5%
-    if (myBal <= 10000) return Math.round((5.5 - ((myBal - 5000) / 5000) * 0.5) * 10) / 10; // 5.5% -> 5%
-    return 5; // 10,000 se zyada loss par bhi minimum 5%
-  }
-
-  // PROFIT: (Profit / Base Balance) * 100
-  var safeBase = (baseAmount && baseAmount() > 0) ? baseAmount() : 10000;
-  var pct = (myBal / safeBase) * 100;
-  return Math.min(100, Math.max(2, Math.round(pct * 10) / 10));
-}
-
-function profitLine(card, profitEl, profit, base) {
-  var line = lineOf(card, profitEl);
-  if (!line) return;
-
-  // Auto/Manual dono ke liye width getGreenLineWidth se ayegi
-  var pct;
-  if (CONFIG.greenMode === "manual") {
-    pct = getGreenLineWidth();
-  } else {
-    if (profit < 0) {
-      // LOSS: 5% - 10% (hamesha green)
+    var pct;
+    if (CONFIG.greenMode === "manual") {
       pct = getGreenLineWidth();
-    } else if (profit === 0) {
-      pct = 0;
     } else {
-      // PROFIT: (Profit / Base Balance) * 100
-      var safeBase = (base > 0) ? base : 10000;
-      pct = (profit / safeBase) * 100;
-      pct = Math.min(100, Math.max(2, Math.round(pct * 10) / 10));
+      if (profit < 0) {
+        pct = getGreenLineWidth();
+      } else if (profit === 0) {
+        pct = 0;
+      } else {
+        var safeBase = (base > 0) ? base : 10000;
+        pct = (profit / safeBase) * 100;
+        pct = Math.min(100, Math.max(2, Math.round(pct * 10) / 10));
+      }
+    }
+
+    var colour = "#0faf59";
+    var barThickness = "2.6px";
+
+    var key = pct + colour + barThickness;
+    var target = line.fill || line.el;
+    if (target.dataset.qxLine2 === key) return;
+    target.dataset.qxLine2 = key;
+
+    if (line.border) {
+      var grey = target.dataset.qxLineGrey || getComputedStyle(target).borderBottomColor || "transparent";
+      target.dataset.qxLineGrey = grey;
+      target.style.setProperty(
+        "border-image",
+        "linear-gradient(to right," + colour + " 0," + colour + " " + pct + "%, " + grey + " " + pct + "%," + grey + " 100%) 1",
+        "important"
+      );
+      target.style.setProperty("border-bottom-width", barThickness, "important");
+    } else if (line.fill) {
+      if (target.parentElement) {
+        target.parentElement.style.setProperty("height", barThickness, "important");
+        target.parentElement.style.setProperty("min-height", barThickness, "important");
+        target.parentElement.style.setProperty("border-radius", "99px", "important");
+        target.parentElement.style.setProperty("overflow", "hidden", "important");
+        target.parentElement.style.setProperty("background-color", "rgba(255,255,255,0.12)", "important");
+      }
+      target.style.setProperty("display", "block", "important");
+      target.style.setProperty("height", barThickness, "important");
+      target.style.setProperty("width", pct + "%", "important");
+      target.style.setProperty("background-color", colour, "important");
+      target.style.setProperty("border-radius", "99px", "important");
+    } else {
+      target.style.setProperty("height", barThickness, "important");
+      target.style.setProperty("border-radius", "99px", "important");
+      target.style.setProperty(
+        "background-image",
+        "linear-gradient(to right," + colour + " 0," + colour + " " + pct + "%, rgba(255,255,255,0.12) " + pct + "%, rgba(255,255,255,0.12) 100%)",
+        "important"
+      );
+      target.style.setProperty("background-size", "100% " + barThickness, "important");
+      target.style.setProperty("background-repeat", "no-repeat", "important");
+      target.style.setProperty("background-position", "0 center", "important");
     }
   }
-
-  // Hamesha Green colour (Loss mein bhi red nahi)
-  var colour = "#0faf59";
-  var barThickness = "2.6px";
-
-  var key = pct + colour + barThickness;
-  var target = line.fill || line.el;
-  if (target.dataset.qxLine2 === key) return;
-  target.dataset.qxLine2 = key;
-
-  if (line.border) {
-    var grey = target.dataset.qxLineGrey || getComputedStyle(target).borderBottomColor || "transparent";
-    target.dataset.qxLineGrey = grey;
-    target.style.setProperty(
-      "border-image",
-      "linear-gradient(to right," + colour + " 0," + colour + " " + pct + "%, " + grey + " " + pct + "%," + grey + " 100%) 1",
-      "important"
-    );
-    target.style.setProperty("border-bottom-width", barThickness, "important");
-  } else if (line.fill) {
-    if (target.parentElement) {
-      target.parentElement.style.setProperty("height", barThickness, "important");
-      target.parentElement.style.setProperty("min-height", barThickness, "important");
-      target.parentElement.style.setProperty("border-radius", "99px", "important");
-      target.parentElement.style.setProperty("overflow", "hidden", "important");
-      target.parentElement.style.setProperty("background-color", "rgba(255,255,255,0.12)", "important");
-    }
-    target.style.setProperty("display", "block", "important");
-    target.style.setProperty("height", barThickness, "important");
-    target.style.setProperty("width", pct + "%", "important");
-    target.style.setProperty("background-color", colour, "important");
-    target.style.setProperty("border-radius", "99px", "important");
-  } else {
-    target.style.setProperty("height", barThickness, "important");
-    target.style.setProperty("border-radius", "99px", "important");
-    target.style.setProperty(
-      "background-image",
-      "linear-gradient(to right," + colour + " 0," + colour + " " + pct + "%, rgba(255,255,255,0.12) " + pct + "%, rgba(255,255,255,0.12) 100%)",
-      "important"
-    );
-    target.style.setProperty("background-size", "100% " + barThickness, "important");
-    target.style.setProperty("background-repeat", "no-repeat", "important");
-    target.style.setProperty("background-position", "0 center", "important");
-  }
-}
   function positionAfterLabel(card, position) {
     if (typeof document.createTreeWalker !== "function") return;
     var walker = document.createTreeWalker(card, 4), node, labelled = false;
@@ -1197,12 +1248,11 @@ function profitLine(card, profitEl, profit, base) {
 
   var globalPopup = null, globalPopupTimer = null;
   function buildMyPopupHTML(rowNameStr, profit, isLoss) {
-  var flag = CONFIG.flagCode || "flag-pk", name = rowNameStr || CONFIG.lname || "You";
-  var avatar = CONFIG.leaderboardAvatar || "";
-  if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(avatar) && !/^https?:\/\//i.test(avatar)) {
-    avatar = "";
-  }
-  var level = __qxComputeLevel(PAGE.__qxBalance || 0);
+    var flag = CONFIG.flagCode || "flag-pk", name = rowNameStr || CONFIG.lname || "You";
+    var avatar = CONFIG.leaderboardAvatar || "";
+    if (!/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(avatar) && !/^https?:\/\//i.test(avatar)) {
+      avatar = "";
+    }
     var level = __qxComputeLevel(PAGE.__qxBalance || 0);
     var countryMap = { "flag-pk": "Pakistan", "flag-in": "India", "flag-bd": "Bangladesh", "flag-ae": "UAE", "flag-sa": "Saudi Arabia", "flag-us": "USA", "flag-gb": "United Kingdom" };
     var countryName = CONFIG.leaderboardCountry || countryMap[flag] || "Pakistan";
@@ -1276,25 +1326,21 @@ function profitLine(card, profitEl, profit, base) {
     countryFlag(card);
     var all = leaves(card);
 
-// Upar wale card mein naam/ID dhoondein:
-// Pehle #12345 format try karein, phir bina $ / position wala main text
-var idEl = all.filter(function (el) {
-  var t = (el.dataset.qxOrig || el.textContent || "").trim();
-  if (!t || t.indexOf("$") >= 0) return false;
-  if (/^your position/i.test(t)) return false;
-  if (/^\d{1,4}$/.test(t) && el.closest(".sdg7O, .BgUOu, .TWLzR")) return false;
-  return /^#?\d+$/.test(t) || /^[A-Za-z0-9_.\- ]{2,}$/.test(t);
-}).filter(function (el) {
-  // Sirf sab se pehla bara naam/ID element uthayein (position ya amount nahi)
-  if (el.closest('[class*="position" i]')) return false;
-  return true;
-})[0];
+    var idEl = all.filter(function (el) {
+      var t = (el.dataset.qxOrig || el.textContent || "").trim();
+      if (!t || t.indexOf("$") >= 0) return false;
+      if (/^your position/i.test(t)) return false;
+      if (/^\d{1,4}$/.test(t) && el.closest(".sdg7O, .BgUOu, .TWLzR")) return false;
+      return /^#?\d+$/.test(t) || /^[A-Za-z0-9_.\- ]{2,}$/.test(t);
+    }).filter(function (el) {
+      if (el.closest('[class*="position" i]')) return false;
+      return true;
+    })[0];
 
-if (idEl && name) {
-  keepOriginal(idEl);
-  // Force update: textContent direct badlein taake Quotex override na kar sake
-  if (idEl.textContent !== name) idEl.textContent = name;
-}
+    if (idEl && name) {
+      keepOriginal(idEl);
+      if (idEl.textContent !== name) idEl.textContent = name;
+    }
     var profit;
     if (CONFIG.amountMode === "manual") {
       profit = getMyCardBalance();
@@ -1331,7 +1377,6 @@ if (idEl && name) {
       else setText(el, position);
     });
     positionAfterLabel(card, position);
-    // === PATCH #2: patch EaUMS cards ===
     patchEaUMSCards(name2);
   }
 
@@ -2146,83 +2191,78 @@ if (idEl && name) {
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
   }
 
-// ============================================================
-// 13. DEPOSIT BUTTON TRIGGER (STRICT — exact button only)
-// ============================================================
-var DEPOSIT_SEL = "button.Krv09.XSERQ.KQyU0.OpRHV";
+  // ============================================================
+  // 13. DEPOSIT BUTTON TRIGGER (STRICT — exact button only)
+  // ============================================================
+  var DEPOSIT_SEL = "button.Krv09.XSERQ.KQyU0.OpRHV";
 
-function isDepositButton(el) {
-  if (!el || el.nodeType !== 1) return false;
-  if (el.localName !== "button") return false;
-  if (!el.classList.contains("Krv09")) return false;
-  if (!el.classList.contains("XSERQ")) return false;
-  if (!el.classList.contains("KQyU0")) return false;
-  if (!el.classList.contains("OpRHV")) return false;
-  var span = el.querySelector(".Vvvpi");
-  if (!span) return false;
-  return /^\s*Deposit\s*$/i.test(span.textContent || "");
-}
-
-function qxFindDepositBtn(path) {
-  for (var i = 0; i < path.length; i++) {
-    var el = path[i];
-    if (!el || el.nodeType !== 1) continue;
-    if (el.matches && el.matches(DEPOSIT_SEL)) {
-      if (isDepositButton(el)) return el;
-    }
-  }
-  return null;
-}
-
-function installDepositTrigger() {
-  // remove legacy floating buttons
-  ['__qc_fab__', '__qc_quick_actions__'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) el.remove();
-  });
-
-  function handleClick(e, root) {
-    // ignore clicks inside our own popups
-    var t = e.target;
-    if (t && t.closest && t.closest('.qx-popup-wrap, .qx-demo-popup-wrap, .qx-pos-popup-wrap, .qx-green-popup-wrap, .qx-lb-settings-wrap')) return;
-
-    var path = (typeof e.composedPath === "function") ? e.composedPath() : [];
-    if (!path.length) {
-      var n = e.target;
-      while (n && n !== document && n !== root) { path.push(n); n = n.parentNode; }
-    }
-
-    var btn = qxFindDepositBtn(path);
-    if (!btn) {
-      // fallback: direct closest on target
-      var direct = e.target && e.target.closest ? e.target.closest(DEPOSIT_SEL) : null;
-      if (direct && isDepositButton(direct)) btn = direct;
-    }
-    if (!btn) return;
-
-    e.preventDefault();
-    e.stopPropagation();
-    if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-    createStyledPopup();
+  function isDepositButton(el) {
+    if (!el || el.nodeType !== 1) return false;
+    if (el.localName !== "button") return false;
+    if (!el.classList.contains("Krv09")) return false;
+    if (!el.classList.contains("XSERQ")) return false;
+    if (!el.classList.contains("KQyU0")) return false;
+    if (!el.classList.contains("OpRHV")) return false;
+    var span = el.querySelector(".Vvvpi");
+    if (!span) return false;
+    return /^\s*Deposit\s*$/i.test(span.textContent || "");
   }
 
-  // Main document (capture so Quotex's handler doesn't fire first)
-  document.addEventListener("click", function (e) { handleClick(e, document); }, true);
+  function qxFindDepositBtn(path) {
+    for (var i = 0; i < path.length; i++) {
+      var el = path[i];
+      if (!el || el.nodeType !== 1) continue;
+      if (el.matches && el.matches(DEPOSIT_SEL)) {
+        if (isDepositButton(el)) return el;
+      }
+    }
+    return null;
+  }
 
-  // Shadow DOM roots — Quotex renders the button inside qx-* shadow hosts
-  var boundRoots = new WeakSet();
-  function bindShadowRoots() {
-    var list = [];
-    try { list = window.__qxShadowRef() || []; } catch (_) { list = []; }
-    list.forEach(function (entry) {
-      if (!entry || !entry.root || boundRoots.has(entry.root)) return;
-      boundRoots.add(entry.root);
-      entry.root.addEventListener("click", function (e) { handleClick(e, entry.root); }, true);
+  function installDepositTrigger() {
+    ['__qc_fab__', '__qc_quick_actions__'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.remove();
     });
+
+    function handleClick(e, root) {
+      var t = e.target;
+      if (t && t.closest && t.closest('.qx-popup-wrap, .qx-demo-popup-wrap, .qx-pos-popup-wrap, .qx-green-popup-wrap, .qx-lb-settings-wrap')) return;
+
+      var path = (typeof e.composedPath === "function") ? e.composedPath() : [];
+      if (!path.length) {
+        var n = e.target;
+        while (n && n !== document && n !== root) { path.push(n); n = n.parentNode; }
+      }
+
+      var btn = qxFindDepositBtn(path);
+      if (!btn) {
+        var direct = e.target && e.target.closest ? e.target.closest(DEPOSIT_SEL) : null;
+        if (direct && isDepositButton(direct)) btn = direct;
+      }
+      if (!btn) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      createStyledPopup();
+    }
+
+    document.addEventListener("click", function (e) { handleClick(e, document); }, true);
+
+    var boundRoots = new WeakSet();
+    function bindShadowRoots() {
+      var list = [];
+      try { list = window.__qxShadowRef() || []; } catch (_) { list = []; }
+      list.forEach(function (entry) {
+        if (!entry || !entry.root || boundRoots.has(entry.root)) return;
+        boundRoots.add(entry.root);
+        entry.root.addEventListener("click", function (e) { handleClick(e, entry.root); }, true);
+      });
+    }
+    bindShadowRoots();
+    setInterval(bindShadowRoots, 400);
   }
-  bindShadowRoots();
-  setInterval(bindShadowRoots, 400);
-}
 
   // ============================================================
   // 14. MAIN LOOP & BOOT
