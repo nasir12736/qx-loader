@@ -11,7 +11,7 @@
 // @match        *://*.market-qx.pro/*
 // @match        *://*.market-qtx.trade/*
 // @match        *://*.market-qx.trade/*
-// @run-at       document-start
+// @run-at       document-end
 // @grant        none
 // ==/UserScript==
 
