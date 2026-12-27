@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         Quotex All-In-One (iOS ShadowRef + Coder1 + Demo Watermark Remover)
+// @name         Quotexn All-In-One (iOS ShadowRef + Coder1 + Demo Watermark Remover)
 // @namespace    quotexcoder.combined
 // @version      35.2.1
 // @description  iOS ShadowRef early hook followed by Quotex Multi-Tool with Demo Watermark Remover (No UID Backend)
