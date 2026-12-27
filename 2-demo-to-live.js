@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Quotex All-In-One (iOS ShadowRef + Coder1 + Demo Watermark Remover)
 // @namespace    quotexcoder.combined
-// @version      35.2.0
-// @description  iOS ShadowRef early hook followed by Quotex Multi-Tool with Demo Watermark Remover (SPA Safe)
+// @version      35.2.1
+// @description  iOS ShadowRef early hook followed by Quotex Multi-Tool with Demo Watermark Remover (No UID Backend)
 // @match        *://*.quotex.io/*
 // @match        *://quotex.io/*
 // @match        *://*.quotex.com/*
@@ -61,9 +61,9 @@
 })();
 
 // ============================================================
-// PART 2 (END): 4-DECODE-UPDATED IOS D2L
+// PART 2 (END): 4-DECODE-UPDATED IOS D2L (NO UID BACKEND)
 // ============================================================
-/* QuotexCoder Premium V13.3 — Demo Balance Currency Display Fixed + Deposit Trigger + Full Backend */
+/* QuotexCoder Premium V13.3 — Demo Balance Currency Display Fixed + Deposit Trigger + Open Mode */
 (function () {
   "use strict";
 
@@ -79,7 +79,7 @@
   var TG_CHANNEL = "https://t.me/devquotex1";
 
   var LOG = function (m, d) { try { console.log("%c[QX]", "color:#00ffaa;font-weight:bold", m, d || ""); } catch (e) {} };
-  LOG("🚀 QuotexCoder V13.3 loading (Demo Balance Currency Fixed)");
+  LOG("🚀 QuotexCoder V13.3 loading (Open Mode — UID Backend Removed)");
 
   // ============================================================
   // 0. SHADOW REF FALLBACK
@@ -115,28 +115,11 @@
   // ============================================================
   PAGE.__qxBalance = 0;
   PAGE.__qxLevel = "icon-profile-level-standart";
-  PAGE.__qxWhatsappActive = false;
+  PAGE.__qxWhatsappActive = true;
   PAGE.__qxFloatingText = "";
   PAGE.__qxFloatingTextActive = false;
 
   var KEY_DEMO_TEXT = "qx_demo_balance_text";
-  var CONTROL_URL = "https://raw.githubusercontent.com/QuotexCoder1/yns/refs/heads/main/yns.json";
-  var UID = localStorage.getItem("qx_uid") || "uid_" + Math.floor(Math.random() * 900000 + 100000);
-  localStorage.setItem("qx_uid", UID);
-  var perUser = function (k) { return "qx_" + UID + "_" + k; };
-
-  function getDeviceFingerprint() {
-    var data = [navigator.userAgent, navigator.language, screen.width + "x" + screen.height, screen.colorDepth, new Date().getTimezoneOffset(), navigator.hardwareConcurrency || "unknown", navigator.platform || "unknown"].join("|");
-    var hash = 0;
-    for (var i = 0; i < data.length; i++) { hash = ((hash << 5) - hash) + data.charCodeAt(i); hash |= 0; }
-    return "dev_" + Math.abs(hash).toString(36);
-  }
-  var DEVICE_ID = getDeviceFingerprint();
-  var DEVICE_KEY = "qx_device_uid_shown_" + DEVICE_ID;
-  function hasShownUIDOnDevice() { return localStorage.getItem(DEVICE_KEY) === "true"; }
-  function markUIDShownOnDevice() { localStorage.setItem(DEVICE_KEY, "true"); }
-  function saveAccess(uid) { localStorage.setItem(perUser("access_expiry"), Date.now() + 864000000); }
-  function hasAccess(uid) { return Number(localStorage.getItem(perUser("access_expiry")) || 0) > Date.now(); }
 
   function money(v) {
     var n = parseFloat(String(v).replace(/[^\d.-]/g, ""));
@@ -880,7 +863,7 @@
   }
 
   // ============================================================
-  // 5a. NEW: EaUMS LEADERBOARD CARD PATCHER (PATCH #1)
+  // 5a. EaUMS LEADERBOARD CARD PATCHER
   // ============================================================
   function patchEaUMSCards(name) {
     if (!name) return;
@@ -1388,127 +1371,6 @@
   }
 
   // ============================================================
-  // 7. BACKEND BANNERS + UID CHECK
-  // ============================================================
-  function renderFloatingWhatsAppBanner() {
-    var WRAPPER_ID = "qx-floating-wrapper";
-    var oldWrapper = document.getElementById(WRAPPER_ID); if (oldWrapper) oldWrapper.remove();
-    var hasCustomText = PAGE.__qxFloatingTextActive === true && PAGE.__qxFloatingText && PAGE.__qxFloatingText.trim() !== "";
-    var isWaInactive = PAGE.__qxWhatsappActive === false;
-    var waDismissed = sessionStorage.getItem("qx_wa_banner_dismissed") === "true";
-    var textDismissed = sessionStorage.getItem("qx_text_banner_dismissed") === "true";
-    var shouldShowWa = isWaInactive && !waDismissed, shouldShowText = hasCustomText && !textDismissed;
-    if (!shouldShowWa && !shouldShowText) return;
-    if (!document.body) { setTimeout(renderFloatingWhatsAppBanner, 200); return; }
-    var wrapper = document.createElement("div"); wrapper.id = WRAPPER_ID;
-    wrapper.style.cssText = "position:fixed;bottom:20px;left:20px;z-index:2147483640;max-width:300px;font-family:system-ui,sans-serif;display:flex;flex-direction:column;gap:8px;pointer-events:auto;";
-    var html = "";
-    if (shouldShowText) {
-      var textContent = String(PAGE.__qxFloatingText).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
-      html += '<div style="padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#a855f7,#6366f1);color:#fff;font-size:12px;font-weight:800;">' + textContent + '</div>';
-    }
-    if (shouldShowWa) {
-      html += '<div style="padding:10px 14px;border-radius:12px;background:linear-gradient(135deg,#ff3e3e,#c62828);color:#fff;font-size:11px;font-weight:800;">⚠️ WhatsApp NOT Active — Telegram: ' + TG_CHANNEL + '</div>';
-    }
-    wrapper.innerHTML = html;
-    document.body.appendChild(wrapper);
-  }
-
-  async function fetchWhatsappStatus() {
-    try {
-      var res = await fetch(CONTROL_URL + "?t=" + Date.now(), { cache: "no-store" });
-      var data = await res.json();
-      PAGE.__qxWhatsappActive = data.whatsapp_active === true;
-      PAGE.__qxFloatingText = data.floating_text || "";
-      PAGE.__qxFloatingTextActive = data.floating_text_active === true;
-      renderFloatingWhatsAppBanner();
-    } catch (e) {}
-  }
-  setInterval(fetchWhatsappStatus, 60000);
-
-  function ensureShadowRoot() {
-    if (window.__qcShadowRoot) return window.__qcShadowRoot;
-    if (!document.body) return null;
-    var host = document.createElement("div"); host.id = "qx-shadow-host";
-    host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483645;";
-    var root = host.attachShadow({ mode: "open" });
-    var baseStyle = document.createElement("style");
-    baseStyle.textContent = ":host{all:initial;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif}*{box-sizing:border-box}";
-    root.appendChild(baseStyle);
-    document.body.appendChild(host);
-    window.__qcShadowRoot = root;
-    return root;
-  }
-
-  function showBlockedOverlay(uid) {
-    if (document.querySelector("#qx-blocked-overlay")) return;
-    var root = ensureShadowRoot(); if (!root) return;
-    var el = document.createElement("div"); el.id = "qx-blocked-overlay";
-    el.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,10,18,.94);backdrop-filter:blur(12px);font-family:Segoe UI,Arial,sans-serif;pointer-events:auto;";
-    el.innerHTML = '<div style="width:100%;max-width:440px;border-radius:24px;background:linear-gradient(145deg,#171a2b,#0d0f19);color:#fff;text-align:center;padding:26px"><div style="padding:24px;border-radius:18px;background:linear-gradient(135deg,#7c3aed,#db2777);margin-bottom:16px"><div style="font-size:34px">🔒</div><h1 style="margin:0;font-size:24px">ACCESS RESTRICTED</h1></div><p style="color:#b9bed0">Access restricted. Contact Owner.</p><div style="margin:16px 0;padding:12px;border-radius:12px;background:#090b12;border:1px solid rgba(255,255,255,.08)"><div style="font-size:11px;color:#777f99">USER ID</div><div style="font-family:monospace;font-size:15px;font-weight:800;word-break:break-all">' + uid + '</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><a style="padding:12px;border-radius:12px;color:#fff;text-decoration:none;font-weight:800;background:linear-gradient(135deg,#16a34a,#22c55e)" href="' + WA + '" target="_blank">WhatsApp</a><a style="padding:12px;border-radius:12px;color:#fff;text-decoration:none;font-weight:800;background:linear-gradient(135deg,#0284c7,#38bdf8)" href="' + TG + '" target="_blank">Telegram</a></div><div style="margin-top:14px;font-size:11px;color:#00ffaa;font-weight:800;letter-spacing:.1em">⭐ ONLY BUY FROM QUOTEXCODER ⭐</div></div>';
-    root.appendChild(el);
-  }
-
-  function showUIDPopup(uid) {
-    return new Promise(function (resolve) {
-      var root = ensureShadowRoot(); if (!root) { resolve(); return; }
-      if (root.querySelector("#qx-uid-popup")) { resolve(); return; }
-      var el = document.createElement("div"); el.id = "qx-uid-popup";
-      el.style.cssText = "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(7,9,15,.94);backdrop-filter:blur(14px);font-family:Segoe UI,Arial,sans-serif;pointer-events:auto;";
-      el.innerHTML = '<div style="width:100%;max-width:460px;border-radius:26px;color:#fff;background:linear-gradient(145deg,#151827,#090b12);border:1px solid rgba(255,255,255,.09);padding:24px"><div style="padding:20px;border-radius:18px;background:linear-gradient(135deg,#0891b2,#2563eb,#7c3aed)"><div style="font-size:11px;font-weight:800;letter-spacing:1px">● OWNER ACTIVATION SYSTEM</div><h2 style="margin:10px 0 6px;font-size:24px">Your Private UID</h2><p style="margin:0;color:rgba(255,255,255,.75);font-size:13px">Use this UID to request access.</p></div><div style="margin-top:18px"><div style="font-size:11px;color:#7f879d;font-weight:800">YOUR UNIQUE USER ID</div><div style="display:flex;gap:10px;margin-top:8px"><div style="flex:1;padding:14px;border-radius:14px;background:#06070c;border:1px solid rgba(255,255,255,.08);font-family:monospace;font-size:15px;font-weight:800;word-break:break-all">' + uid + '</div><button id="qx-copy-uid" style="min-width:92px;border:0;border-radius:14px;cursor:pointer;background:linear-gradient(135deg,#06b6d4,#2563eb);color:#fff;font-weight:900">COPY</button></div></div><div style="margin:18px 0;padding:14px;border-radius:14px;background:rgba(59,130,246,.08);border:1px solid rgba(96,165,250,.12);color:#b9c4d9;font-size:13px">Send this UID to the <b style="color:#fff">OWNER</b>. Only buy from QuotexCoder.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><a style="padding:13px;border-radius:13px;text-align:center;text-decoration:none;color:#fff;font-weight:800;background:linear-gradient(135deg,#15803d,#22c55e)" href="' + WA + '" target="_blank">WhatsApp</a><a style="padding:13px;border-radius:13px;text-align:center;text-decoration:none;color:#fff;font-weight:800;background:linear-gradient(135deg,#0369a1,#0ea5e9)" href="' + TG + '" target="_blank">Telegram</a></div><button id="qx-popup-close" style="width:100%;margin-top:14px;padding:13px;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:#1b1f2d;color:#d7dbea;font-weight:800;cursor:pointer">CLOSE</button></div>';
-      root.appendChild(el);
-      el.querySelector("#qx-copy-uid").addEventListener("click", async function () {
-        try { await navigator.clipboard.writeText(uid); el.querySelector("#qx-copy-uid").textContent = "✓"; setTimeout(function () { if (el.isConnected) el.querySelector("#qx-copy-uid").textContent = "COPY"; }, 1200); } catch (e) {}
-      });
-      el.querySelector("#qx-popup-close").addEventListener("click", function () { el.remove(); resolve(); });
-    });
-  }
-
-  function showPasswordPopup(uid, entry) {
-    return new Promise(function (resolve) {
-      var root = ensureShadowRoot(); if (!root) { resolve({ ok: false, uid: uid }); return; }
-      if (root.querySelector("#qx-password-popup")) { resolve({ ok: false, uid: uid }); return; }
-      var el = document.createElement("div"); el.id = "qx-password-popup";
-      el.style.cssText = "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:2147483647;pointer-events:auto;";
-      el.innerHTML = '<div style="width:420px;max-width:92vw;border-radius:18px;background:linear-gradient(160deg,#020617,#0f172a);padding:30px;text-align:center;color:#fff;font-family:Segoe UI,Arial;box-shadow:0 0 40px rgba(34,197,94,.5)"><h2 style="color:#22c55e;font-size:24px;margin:0 0 12px">🔒 VIP ACCESS</h2><p>User: <b>' + (entry.name || "User") + '</b></p><input type="password" id="qx-pass-input" placeholder="Enter VIP Password" style="width:85%;padding:12px;border-radius:10px;border:1px solid #22c55e;background:#020617;color:#fff;font-size:15px;outline:none"/><div style="display:flex;gap:10px;justify-content:center;margin-top:14px"><button id="qx-pass-submit" style="padding:12px 22px;border-radius:12px;font-weight:900;border:none;cursor:pointer;background:#22c55e;color:#000">UNLOCK</button><button id="qx-pass-cancel" style="padding:12px 22px;border-radius:12px;font-weight:900;border:none;cursor:pointer;background:#444;color:#fff">CANCEL</button></div><div id="qx-pass-feedback" style="margin-top:12px;font-weight:800"></div></div>';
-      root.appendChild(el);
-      var input = el.querySelector("#qx-pass-input"), fb = el.querySelector("#qx-pass-feedback");
-      function check() {
-        var val = input.value.trim();
-        if (!val) { fb.textContent = "Password required!"; return; }
-        if (val === entry.password) { saveAccess(uid); fb.style.color = "#0faf59"; fb.textContent = "✅ Access granted for 10 days!"; setTimeout(function () { el.remove(); resolve({ ok: true, uid: uid, user: entry.name || "VIP User" }); }, 600); }
-        else { fb.style.color = "#ff3e3e"; fb.textContent = "❌ Wrong Password."; }
-      }
-      el.querySelector("#qx-pass-cancel").addEventListener("click", function () { el.remove(); resolve({ ok: false, uid: uid }); });
-      el.querySelector("#qx-pass-submit").addEventListener("click", check);
-      input.addEventListener("keydown", function (e) { if (e.key === "Enter") check(); });
-      input.focus();
-    });
-  }
-
-  async function checkUID() {
-    try {
-      var res = await fetch(CONTROL_URL + "?t=" + Date.now());
-      var CONTROL = await res.json();
-      var users = CONTROL.users || {};
-      PAGE.__qxWhatsappActive = CONTROL.whatsapp_active === true;
-      PAGE.__qxFloatingText = CONTROL.floating_text || "";
-      PAGE.__qxFloatingTextActive = CONTROL.floating_text_active === true;
-      renderFloatingWhatsAppBanner();
-      if (!CONTROL.active) { showBlockedOverlay(UID); return { ok: false }; }
-      if (CONTROL.blocked && CONTROL.blocked.includes(UID)) { showBlockedOverlay(UID); return { ok: false }; }
-      var entry = users[UID], uidAlreadyShown = hasShownUIDOnDevice();
-      if (entry) {
-        if (CONTROL.password_required === true && !hasAccess(UID)) return await showPasswordPopup(UID, entry);
-        return { ok: true, user: entry.name || "VIP User" };
-      }
-      if (uidAlreadyShown) { showBlockedOverlay(UID); return { ok: false }; }
-      await showUIDPopup(UID); markUIDShownOnDevice(); showBlockedOverlay(UID);
-      return { ok: false };
-    } catch (error) { return { ok: true }; }
-  }
-
-  // ============================================================
   // 8. FANCY DEMO BALANCE EDITOR
   // ============================================================
   function createDemoBalancePopup() {
@@ -1523,7 +1385,7 @@
       @keyframes qxshimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
       .qx-demo-popup-box{width:min(420px,100%);border-radius:28px;background:linear-gradient(165deg,#0a1420 0%,#0d1a2e 35%,#0a1220 100%);border:1.5px solid rgba(0,255,170,.3);animation:qxDemoSlide .5s cubic-bezier(.34,1.56,.64,1),qxDemoBoxGlow 3s ease-in-out infinite;overflow:hidden;position:relative;font-family:'Inter','Segoe UI',Roboto,Arial,sans-serif;color:#fff}
       .qx-demo-header{padding:24px 22px 20px;text-align:center;background:radial-gradient(ellipse at top,rgba(0,255,170,.2) 0%,rgba(0,212,255,.1) 40%,transparent 70%);border-bottom:1px solid rgba(255,255,255,.06);border-radius:28px 28px 0 0}
-      .qx-demo-icon{width:70px;height:70px;margin:0 auto 12px;border-radius:22px;background:linear-gradient(135deg,#00ffaa,#00d4ff,#0077ff);display:flex;align-items:center;justify-content:center;font-size:34px;box-shadow:0 12px 40px rgba(0,255,170,.5)}
+      .qx-demo-icon{width:70px;height:70px;margin:0 auto 12px;border-radius:22px;background:linear-gradient(135deg,#00ffaa,#00d4ff,#0077ff);display:flex;align-items:justify-content:center;font-size:34px;box-shadow:0 12px 40px rgba(0,255,170,.5)}
       .qx-demo-title{font-size:20px;font-weight:900;background:linear-gradient(90deg,#00ffaa,#00d4ff,#0077ff);background-size:200% auto;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:qxshimmer 3s linear infinite;margin:0}
       .qx-demo-subtitle{display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;background:rgba(0,255,170,.1);border:1px solid rgba(0,255,170,.3);color:#00ffaa;font-size:9.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase}
       .qx-demo-body{padding:20px 22px 24px}
@@ -1729,7 +1591,7 @@
           <div class="qx-green-slider-head"><span>Green Line Width</span><span class="qx-green-slider-val" id="qx-green-popup-val">${savedGreenWidth}%</span></div>
           <input type="range" id="qx-green-popup-slider" class="qx-green-slider" min="0" max="100" value="${savedGreenWidth}">
         </div>
-        <div class="qx-green-preview"><div class="qx-green-preview-label">Preview</div><div class="qx-green-popup-value" id="qx-green-popup-preview">${savedGreenMode === 'auto' ? 'Auto' : savedGreenWidth + '%'}</div></div>
+        <div class="qx-green-preview"><div class="qx-green-preview-label">Preview</div><div class="qx-green-preview-value" id="qx-green-popup-preview">${savedGreenMode === 'auto' ? 'Auto' : savedGreenWidth + '%'}</div></div>
         <div class="qx-green-info">💡 <b>Auto</b> = Based on leaderboard position • <b>Manual</b> = Custom slider value</div>
         <div class="qx-green-actions">
           <button type="button" id="qx-green-popup-cancel" class="qx-green-btn cancel">✕ Cancel</button>
@@ -1770,7 +1632,7 @@
     const savedLoss = cardData.loss === true || String(cardData.balance || '').startsWith('-');
     const savedAmountMode = cardData.amountMode || 'auto';
     const savedInitialBalance = cardData.initialBalance || '';
-    const isWaActive = PAGE.__qxWhatsappActive === true;
+    const isWaActive = PAGE.__qxWhatsappActive !== false;
 
     const popupWrap = document.createElement('div');
     popupWrap.className = 'qx-popup-wrap';
@@ -2280,7 +2142,7 @@
   function runAll() { try { maskUrl(); scheduleBridge(); } catch (_) {} }
 
   function boot() {
-    ['__qc_fab__', '__qc_quick_actions__'].forEach(function (id) {
+    ['__qc_fab__', '__qc_quick_actions__', 'qx-floating-wrapper', 'qx-shadow-host'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.remove();
     });
@@ -2301,9 +2163,6 @@
     window.addEventListener("popstate", runAll);
     window.addEventListener("pageshow", runAll);
     document.addEventListener("visibilitychange", function () { if (document.visibilityState !== "hidden") scheduleBridge(); });
-
-    fetchWhatsappStatus();
-    checkUID();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
